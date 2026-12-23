@@ -1,16 +1,27 @@
-.carePages,.careBox,.careBox .row,.careBox .grid {min-width:0;overflow-wrap:anywhere}
+.carePages,.careBox,.carePerson>div {min-width:0;overflow-wrap:anywhere}
 .carePages .grid {align-items:start}
-.careBox {align-content:start}
-.careBox .muted,.careChat p,.careWarning p {margin:0}
-.careBox .muted {font-size:14px;line-height:1.5}
-.careFace {display:grid;place-items:center;background:#e4f2fb;color:#075b87;font-size:14px;font-weight:700;width:44px;height:44px;border-radius:50%;flex:none}
-.careLine {padding:6px 0}
-.careLine+.careLine {border-top:1px solid #dae6ed;padding-top:14px}
-.careWarning {color:#803419;background:#fff2e9;border:1px solid #efc2a9;border-radius:12px;padding:16px}
-.carePages button.careChosen {background:#102737;color:white;border-color:#102737}
-.careChat {display:grid;gap:12px;background:#f4f8fb;border-radius:12px;padding:14px}
-.careChat small {color:#526675;justify-self:center;font-weight:600}
-.careChat p {justify-self:start;background:white;padding:12px;max-width:90%;border:1px solid #d5e2ea;border-radius:16px 16px 16px 3px}
-.careChat p.sent {background:#086ea6;color:white;justify-self:end;border-radius:16px 16px 3px 16px}
-.careBox svg.careChart {width:100%;height:auto;stroke:none;min-width:0}
-.careBox progress {display:block;max-width:100%}
+.careBox {gap:11px;align-content:start}
+.careBox .row {gap:7px}
+.careBox .row>* {flex:1 1 auto}
+.careBox .row>a,.careBox .row>button {padding:9px 11px}
+.carePerson {display:flex;align-items:center;gap:11px}
+.carePerson .avatar {width:40px;height:40px;border-radius:50%;display:grid;place-items:center}
+.careNote,.careWarning,.careSlate,.careBubble {border-radius:12px;padding:12px 14px}
+.careSlate {background:#edf2f6;border:1px solid var(--line);display:grid;gap:9px;color:var(--navy)}
+.careSlate .row a {flex:1 1 auto;padding:7px;font-size:14px;min-height:44px}
+.careSlate h2 {font-size:17px}
+.careSlate .text {min-height:36px}
+.careNote {background:var(--sky);color:var(--navy);display:grid;gap:7px}
+.careLine {display:grid;gap:3px}
+.careLine p,.careBox p {margin:0;font-size:14px;line-height:1.45}
+.careBubble {background:#126391;color:white;justify-self:end;max-width:90%}
+.careWarning,.careRust {color:#873615}
+.careWarning {font-size:14px;background:#fff1e8}
+.careWarning b {display:block}
+.careChosen {color:#085980;background:#e7f6ff;border-color:#1271a1}
+.careChosen:after {content:'✓';margin-left:6px}
+.careBox summary {cursor:pointer;font-weight:650;color:var(--blue);padding-block:12px}
+@media(min-width:760px){
+ .carePages>.careBox,.carePages>.careWarning {width:min(100%,640px)}
+}
+.careSlate .row svg:not(.scene) {width:16px;height:16px;flex:none}

@@ -93,3 +93,46 @@ progress::-webkit-progress-value{background:#1282b8;border-radius:9px}
   .stack>.card:only-of-type:not(.grid .card){width:100%}
 }
 [hidden]{display:none!important}
+#tools{padding:0}
+#tools details{width:min(940px,100%);text-align:center}
+#tools summary{font-weight:650;cursor:pointer;padding:7px}
+#tools .row{padding:6px 10px 12px;justify-content:center}
+#tools a{font-size:12px;padding:5px 9px;min-height:34px}
+#bell{margin-left:auto;min-width:44px;border:0;padding:5px;gap:0}
+#bell span:not(:empty){background:#943718;color:white;border-radius:20px;padding:2px 6px}
+header .bar{height:51px}
+header strong{font-size:20px}
+header strong span{font-weight:450;letter-spacing:-1px}
+header strong svg:not(.scene){display:none}
+header strong{font-weight:750}
+main{padding-top:12px}
+.hello h1{font-size:21px;margin:0}
+.hello a{min-height:34px}
+main>.stack:has(.home),.home,.home>.stack,.daily{gap:10px}
+.home .hero,.home .card,.daily{border-radius:13px;padding:11px 13px}
+.hero h2{margin:0 0 9px;font-size:17px}
+#readiness button{padding:7px 0;gap:4px;font-size:clamp(11px,3.2vw,14px)}
+#readiness svg:not(.scene){width:28px;height:28px;color:white}
+.hero{background:var(--navy)}
+.daily{gap:6px}
+.daily h2,.home h2{font-size:17px}
+.player{position:relative;border-radius:10px;overflow:hidden;background:var(--navy)}
+video{display:block;width:100%;aspect-ratio:16/9}
+video::cue{font:14px system-ui}
+.overlay{position:absolute;left:50%;top:45%;transform:translate(-50%,-50%);border-radius:50%;width:52px;height:52px;color:white;background:var(--blue);font-size:24px;padding-left:18px;border:2px solid white}
+.featured{justify-content:flex-start;gap:12px}
+.featured svg,.featured b,.featured strong,.points{color:var(--blue)}
+.featured strong{margin-left:auto}
+.featured b,.featured small,.points{font-size:13px}
+.points{display:grid;gap:4px;font-weight:650}
+.points b{display:flex;align-items:center;gap:7px;color:var(--navy);font-size:15px}
+.points strong{font-size:17px}
+.shortcuts a{padding-inline:6px}
+.shortcuts{display:grid;grid-template-columns:1fr 1fr;gap:9px}
+select{max-width:100%}
+@media(min-width:760px){
+  main>.stack:has(.home),.home,.home>.stack{gap:15px}
+  .home .hero,.home .card{padding:15px 17px}
+  .hello h1{font-size:26px}
+}
+@media(max-width:370px){.hello h1{font-size:18px}.featured{gap:7px}.home .hero{padding:10px}}

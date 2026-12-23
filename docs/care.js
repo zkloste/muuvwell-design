@@ -1,5 +1,5 @@
 // A fictional employee's session. The only editable values are fixed choices.
-const {careHome, careTools, carePage, careAction} = (() => {
+const {careHome, careTools, carePage, careAction,careOutreach,careFollowup,careUnread,careNotifications} = (() => {
   const team = {
     jordan: {
       name:'Jordan Reed', initials:'JR', role:'Injury Prevention Specialist',
@@ -12,191 +12,217 @@ const {careHome, careTools, carePage, careAction} = (() => {
       prompt:'How did packing a lunch go this week?',
       outgoing:'Could we plan some lunches for my shift?',
       reply:'Let’s do that. Bring a favorite lunch idea to our visit and we can build a plan around it.'
-    }
+    },
+    taylor:{name:'Taylor Green',initials:'TG',role:'Health Coach',
+      outgoing:'Can we work on sleep and everyday habits?',
+      reply:'Hi Alex, let’s look at your routine together. What time works best for you?'}
   };
-  const ids = Object.keys(team);
-  const c = {
-    chats:{}, visit:null, past:[], incident:0, journalFilter:'All', reading:0,
-    entries:[
-      ['Food','Breakfast','Oatmeal with berries','1 bowl'],
-      ['Workout','Morning walk','Walking','15 min'],
-      ['Note','Yesterday','Packing lunch the night before helped.','']
-    ],
-    prefs:[false,true], focus:'', review:'', mealslot:1, food:0, portions:1
-  };
-  const reviewSteps = ['Not started','Awaiting site acknowledgment','Site acknowledged','Sample report recorded'];
-  const actions = new Map();
-  const pages = new Map();
-  const card = content => '<section class="card stack careBox">'+content+'</section>';
-  const row = content => '<div class="row">'+content+'</div>';
-  const grid = content => '<div class="grid">'+content+'</div>';
-  const heading = (title, text='') => '<h1>'+title+'</h1>'+(text?'<p class="muted">'+text+'</p>':'');
-  const hint = text => '<p class="muted">'+text+'</p>';
-  const action = (label,key,run,cls='secondary') => {
+  const ids=Object.keys(team), actions=new Map(), pages=new Map();
+  const c={automated:new Set(),chats:{},past:[],visits:{},coverage:'Hybrid',sms:false,failed:false,unavailable:false};
+  const incident={started:false,direct:false,ack:false,approval:'Pending',strict:false,notice:'Sent',report:'',revision:0,uncertain:false};
+  const ready=()=>incident.started && incident.direct && incident.ack && (!incident.strict || incident.approval==='Approved');
+  const card=body=>'<section class="card stack careBox">'+body+'</section>';
+  const row=body=>'<div class="row">'+body+'</div>';
+  const grid=body=>'<div class="grid">'+body+'</div>';
+  const heading=t=>'<h1>'+t+'</h1>';
+  const hint=t=>'<p class="muted">'+t+'</p>';
+  const line=(name,detail)=>'<div class="careLine"><strong>'+name+'</strong>'+hint(detail)+'</div>';
+  const note=body=>'<div class="careNote">'+body+'</div>';
+  const action=(label,key,run,cls='secondary')=>{
     actions.set('care-'+key,run);
     return btn(label,'care-'+key,cls);
   };
-  const select = (label,key,active,run) => action(label,key,run,active?'careChosen':'secondary');
-  const line = (name,detail) => '<div class="careLine"><strong>'+name+'</strong>'+hint(detail)+'</div>';
-  const person = id => row('<span class="careFace">'+team[id].initials+'</span><div><strong>'+team[id].name+'</strong>'+hint(team[id].role)+'</div>');
-  const status = id => c.chats[id] === 'pending' ? 'Pending reply' : c.chats[id]==='new' ? 'New reply' : 'Message';
-  const schedule = id => link('Schedule','visits-'+id,'primary');
-  const message = id => link(status(id),'messages-'+id,'secondary');
-  const teamCards = () => grid(ids.map(id=>card(person(id)+row(message(id)+schedule(id)))).join(''));
-  const visitLine = v => line(v.time,team[v.id].name+' · '+v.type+' · 20 min');
-  const injuryLink = () => link('Report an injury','injury','danger');
+  const change=(label,key,run,cls)=>action(label,key,()=>{
+    run(); render();
+    document.querySelector('[data-act="care-'+key+'"]')?.focus({preventScroll:true});
+  },cls);
+  const choice=(label,key,selected,run)=>change(label,key,run,selected?'careChosen':'secondary')
+    .replace('<button ','<button aria-pressed="'+selected+'" ');
+  const tools=(label,key,run)=>change(label,key,run,'');
+  const notice=()=>incident.started?link('Work injury · IR-1042','injury-work'): '';
+  const reportLink=()=>link(incident.report?'Report status':'Site injury report',incident.report?'injury-receipt':'injury-details');
+  const urgent='<div class="careWarning"><b>Need immediate help?</b> Follow your site’s emergency procedures or seek immediate care. Don’t wait for a reply or approval.</div>';
+  const injuryHeading=t=>heading(t)+urgent;
+  const fallback=()=>link('Can’t reach your contact?','injury-help','text');
+  const warning=()=>hint('Practice only. Use your workplace process for a real incident. This preview cannot notify anyone.');
+  const visitStatus=()=>ready()?'Routine visit available':'Routine visit locked';
+  const name='Harborline Marine · Site safety lead';
+  const access=()=>ready()?link('Schedule for this injury','visits-work','primary'):
+    '<button disabled>Schedule for this injury · Locked</button>';
+  const status=id=>({pending:'Pending reply',new:'New reply',auto:'Team follow-up',failed:'Check delivery'}[c.chats[id]]||'Message');
+  const mode=id=>c.coverage==='Hybrid'?(id==='jordan'?['Onsite','Virtual']:['Virtual']):[c.coverage];
+  const person=id=>'<div class="carePerson"><span class="avatar">'+team[id].initials+'</span><div><b>'+team[id].name+'</b>'+hint(team[id].role+' · '+mode(id).join(' or '))+'</div></div>';
+  const schedule=id=>link('Schedule','visits-'+id,'primary');
+  const message=id=>link(status(id),'messages-'+id);
+  const teamCards=()=>ids.map(id=>card(person(id)+row(message(id)+schedule(id)))).join('');
+  const visitLine=v=>line(v.time,team[v.id].name+' · '+v.type+' · 20 min'+(v.work?' · IR-1042':''));
+  const appointment=()=>Object.values(c.visits)[0];
+  function careOutreach(selected){
+    for(let id of selected){
+      if(id==='coach')id='taylor';
+      if(ids.includes(id))c.automated.add(id);
+      if(ids.includes(id)&&(!c.chats[id]||c.chats[id]==='read'))c.chats[id]='auto';
+    }
+  }
+  const updates=()=>ids.filter(id=>['new','auto','failed'].includes(c.chats[id]));
+  const careUnread=()=>updates().length;
   function careHome(){
-    const update = ids.find(id=>c.chats[id]==='new') || ids.find(id=>c.chats[id]==='pending');
-    return card('<h2>Your care team</h2>'+person(update || 'jordan')+
-      (c.visit? visitLine(c.visit):'')+row(link(c.visit?'View visit':'Schedule a visit',c.visit?'visits':'visits-book','primary')+
-      link(update?status(update):'Messages',update?'messages-'+update:'messages','secondary')));
+    const v=appointment(),id=updates()[0]||ids.find(k=>c.chats[k]==='pending');
+    return '<div class="careSlate"><h2>Your care team</h2>'+row(link('<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 5h18v16H3zM8 2v6m8-6v6M3 10h18m-12 5 2 2 4-4"/></svg>Schedule a visit','visits-book')+
+      link(icon('connect')+(id?status(id):'Messages'),id?'messages-'+id:'messages'))+
+      (v?link(v.time+' · '+team[v.id].name,'visits','text'):'')+'</div>';
+  }
+  function careNotifications(){
+    return heading('Notifications')+
+      (updates().length?updates().map(id=>link(status(id)+' · '+team[id].name,'messages-'+id)).join(''):hint('No new messages.'))+
+      (appointment()?card('<h2>Upcoming visits</h2>'+Object.values(c.visits).map(visitLine).join('')+link('View visit details','visits')):'')+
+      notice()+link('Manage reminders','preferences');
   }
   function careTools(){
-    const id=ids.find(key=>c.chats[key]==='pending');
-    const reply=id?action('Simulate reply','reply',()=>{c.chats[id]='new';render()},''):'';
-    return reply+(c.incident===1?action('Simulate acknowledgment','ack',()=>{c.incident=2;render()},''):'');
+    const pending=ids.find(id=>c.chats[id]==='pending');
+    const i=incident;
+    return tools('Care · '+c.coverage,'coverage',()=>{c.coverage={Hybrid:'Onsite',Onsite:'Virtual',Virtual:'Hybrid'}[c.coverage]})+
+      tools('Times · '+(c.unavailable?'Full':'Available'),'slots',()=>c.unavailable=!c.unavailable)+
+      tools('Messaging · '+(c.failed?'Uncertain':'Normal'),'delivery',()=>c.failed=!c.failed)+
+      (pending?tools('Simulate reply · '+team[pending].name,'reply',()=>c.chats[pending]='new'):'')+
+      tools('Site · '+(i.strict?'Approval required':'Acknowledgment'),'policy',()=>i.strict=!i.strict)+
+      (i.started&&!i.ack?tools('Simulate acknowledgment','ack',()=>{i.ack=true;i.notice='Delivered'})+
+        tools('Notice · '+i.notice,'notice',()=>i.notice={Sent:'Uncertain',Uncertain:'Failed',Failed:'Queued',Queued:'Delivered',Delivered:'Sent'}[i.notice]):'')+
+      (i.strict&&i.ack?tools('Approve visit','approve',()=>i.approval='Approved')+tools('Deny visit','deny',()=>i.approval='Not approved'):'')+
+      (i.started?tools('Report delivery · '+(i.uncertain?'Uncertain':'Normal'),'uncertain',()=>{
+        i.uncertain=!i.uncertain;
+        if(!i.uncertain&&i.report==='Uncertain')i.report='Recorded';
+      }):'');
   }
-  pages.set('connect',()=>heading('Connect','Meet your team, send a message or plan your next visit.')+
-    card(row(injuryLink())+hint('For real incidents, follow your workplace reporting process.'))+
-    (c.visit?card('<h2>Up next</h2>'+visitLine(c.visit)+link('Manage visit','visits')):'')+teamCards());
-  pages.set('messages',()=>heading('Messages')+ids.map(id=>card(person(id)+
-    '<p>'+(['new','read'].includes(c.chats[id])?team[id].reply:c.chats[id]?team[id].outgoing:team[id].prompt)+'</p>'+
-    link(c.chats[id]==='new'?'Read new reply':'Open conversation','messages-'+id,'secondary'))).join(''));
-  const times=['Tomorrow · 9:00 AM','Tomorrow · 1:30 PM','Friday · 10:00 AM'];
-  const formats=['Onsite · Room 2','Virtual'];
-  const draft={type:0,slot:0};
-  pages.set('visits',()=>heading('1-on-1 visits')+'<h2>Upcoming</h2>'+
-    card(c.visit?visitLine(c.visit)+row(link('Reschedule','visits-'+c.visit.id,'primary')+link('Cancel visit','visits-cancel','secondary')+message(c.visit.id)):
-      hint('No upcoming visits. Choose a time with your care team.')+link('Book a visit','visits-book','primary'))+
-    '<h2>Past visits</h2>'+card(c.past.map(v=>line(v.time+' · '+v.status,team[v.id].name+' · '+v.type)).join('')+
-      line('Dec 12 · Nutrition coaching','Sam Lee · Virtual · Completed')+link('View care plan','forms','text')+
-      line('Nov 8 · Injury prevention','Jordan Reed · Onsite · Completed')));
-  pages.set('visits-cancel',()=>!c.visit?pages.get('visits')():heading('Cancel this visit?')+card(visitLine(c.visit)+
-    row(action('Yes, cancel','cancel',()=>{c.past.unshift({...c.visit,status:'Canceled'});c.visit=null;go('visits')},'danger')+link('Keep visit','visits'))));
-  pages.set('visits-book',()=>heading('Book a visit','Choose a specialist to see times.')+teamCards());
-  for (const id of ids){
-    const p=team[id];
+  pages.set('notifications',careNotifications);
+  pages.set('connect',()=>heading('Connect')+link('Report an injury','injury','danger')+notice()+
+    '<h2>Your care team</h2>'+hint('Included through Harborline Marine · '+c.coverage+' coverage')+
+    grid(teamCards()+card('<h2>Upcoming visits</h2>'+(appointment()?visitLine(appointment()):hint('No upcoming visits.'))+link('View visits','visits'))));
+  pages.set('messages',()=>heading('Messages')+ids.map(id=>card(person(id)+link(c.chats[id]?status(id):'Open conversation','messages-'+id))).join(''));
+  for(const id of ids){
     pages.set('messages-'+id,()=>{
-      const chat=c.chats[id];
-      return heading('Messages')+card(person(id)+
-        '<div class="careChat"><small>Yesterday</small><p>'+p.prompt+'</p>'+
-        (chat?'<small>Today</small><p class="sent">'+p.outgoing+'</p>':'')+
-        (chat==='pending'?hint('Pending reply'):chat?'<p>'+p.reply+'</p>':'')+'</div>'+
-        (!chat?'<h2>Suggested message</h2><p>'+p.outgoing+'</p>'+action('Send sample message','send-'+id,()=>{c.chats[id]='pending';render()},'primary'):
-          chat==='new'?action('Mark as read','read-'+id,()=>{c.chats[id]='read';render()}):'')+
-        row(schedule(id)+link('All messages','messages'))+hint('Fictional conversation. Nobody is contacted.'));
-    });
-    pages.set('visits-'+id,()=>{
-      const time=times[draft.slot],type=formats[draft.type];
-      const unchanged = c.visit?.id===id && c.visit.time===time && c.visit.type===type;
-      return heading(c.visit?'Reschedule visit':'Schedule a visit')+card(person(id)+
-        (c.visit?'<h2>Current visit</h2>'+visitLine(c.visit):'')+
-        '<h2>How would you like to meet?</h2>'+row(formats.map((f,i)=>select(f,'format'+i,draft.type===i,()=>{draft.type=i;render()})).join(''))+
-        '<h2>Available times</h2>'+hint('20 minutes · Central time')+times.map((t,i)=>select(t,'time'+i,draft.slot===i,()=>{draft.slot=i;render()})).join('')+
-        (unchanged?hint('This is your current visit. Choose another time or format.'):
-          action(c.visit?'Replace current visit':'Confirm visit','book-'+id,()=>{
-            if(c.visit)c.past.unshift({...c.visit,status:'Rescheduled'});
-            c.visit={id,time,type};go('visits');
-          },'primary'))+link('Back to visits','visits','text')+hint('Practice booking only. No appointment will be made.'));
+      const p=team[id],stage=c.chats[id];
+      const auto=stage==='auto';
+      return heading(p.name)+card(person(id)+
+        (c.automated.has(id)?note(line('Automated follow-up','Thanks for checking in. Would you like to tell '+p.name+' more or schedule a visit? This initial message was automated.')):'')+
+        (stage&&!auto?'<p class="careBubble">'+p.outgoing+'</p>':'')+
+        (stage==='pending'?hint('Pending reply · Your sample message is waiting for a team member.'):
+          stage==='failed'?note(line('Delivery uncertain','Check with your care team before sending again.'))+link('Other contacts','connect'):
+          ['new','read'].includes(stage)?note(line(p.name+' · Human reply',p.reply))+
+            (stage==='new'?change('Mark as read','read-'+id,()=>c.chats[id]='read'):''):
+            '<b>Suggested message</b>'+hint(p.outgoing)+change('Send sample message','send-'+id,()=>c.chats[id]=c.failed?'failed':'pending','primary'))+
+        row(schedule(id)+link('All messages','messages'))+hint('Private example. Nobody is contacted. For urgent help, do not wait for a message.'));
     });
   }
-  const injuryNote = '<div class="careWarning"><strong>Practice only</strong><p>No report or notice is sent. For a real incident, use your workplace process. Don’t wait here for urgent help.</p></div>';
-  pages.set('injury',()=>heading('Report an injury')+injuryNote+card(
-    '<h2>Is this related to work?</h2>'+hint('The work-related example starts with a site safety notice. You can review the recipient first.')+
-    link(c.incident?'Work-related · '+reviewSteps[c.incident]:'Work-related','injury-work','primary')+
-    link('Personal','injury-personal')+link('I’m unsure','injury-unsure')));
+  const times=['Tomorrow · 9:30 AM','Tomorrow · 1:30 PM','Friday · 10:00 AM'];
+  const draft={type:0,slot:0};
+  pages.set('visits',()=>heading('Upcoming visits')+
+    (appointment()?Object.entries(c.visits).map(([key,v])=>card('<b>Sample booking</b>'+visitLine(v)+
+      (v.work&&!ready()?note('Routine visit on hold until both steps are confirmed.')+notice():'')+
+      row(link('Reschedule','visits-'+key)+link('Cancel visit','visits-cancel-'+key,'danger')))).join(''):hint('No upcoming visits.'))+
+    link('Book a visit','visits-book','primary')+link('Reminder preferences','preferences')+
+    '<h2>Past visits</h2>'+card(c.past.map(v=>line(v.time+' · '+v.status,team[v.id].name+' · '+v.type)).join('')+
+      line('Dec 12 · Nutrition coaching','Sam Lee · Virtual · Completed')+link('View care plan','forms')));
+  pages.set('visits-book',()=>heading('Choose a specialist')+(incident.started?notice():'')+grid(teamCards()));
+  for(const key of [...ids,'work']){
+    const work=key==='work',id=work?'jordan':key;
+    pages.set('visits-cancel-'+key,()=>!c.visits[key]?pages.get('visits')():heading('Cancel this visit?')+card(visitLine(c.visits[key])+
+      row(action('Yes, cancel','cancel',()=>{c.past.unshift({...c.visits[key],status:'Canceled'});delete c.visits[key];go('visits')},'danger')+link('Keep visit','visits'))));
+    pages.set('visits-'+key,()=>{
+      if(work&&!ready())return injuryHeading('Routine visit locked')+notice()+link('View injury options','injury');
+      const types=mode(id),type=types[draft.type]||types[0],time=times[draft.slot],v=c.visits[key];
+      const other=Object.entries(c.visits).some(([k,item])=>k!==key&&item.time===time);
+      return heading(v?'Reschedule visit':'Schedule a visit')+
+        (id==='jordan'&&incident.started&&!work?note('For personal or unrelated care only. '+link('For work injury IR-1042','injury-work')):'')+
+        card(person(id)+hint((work?'Work injury IR-1042':id==='jordan'?'Private injury prevention':team[id].role)+' · 20 minutes')+
+        (v?visitLine(v):'')+(c.unavailable?note('No availability right now.')+message(id)+link('Other contacts','connect'):
+        '<h2>Choose a visit</h2>'+row(types.map((t,i)=>choice(t==='Onsite'?'Onsite · Room 2':t,'format'+i,t===type,()=>draft.type=i)).join(''))+
+        '<h2>Available times · Central</h2>'+times.map((t,i)=>choice(t,'time'+i,draft.slot===i,()=>draft.slot=i)).join('')+
+        (other?hint('You already have a visit at this time.'):v&&v.type===type&&v.time===time?hint('This is your current visit.'):
+        action(v?'Replace current visit':'Confirm visit','book-'+key,()=>{
+          if((work&&!ready())||c.unavailable||!mode(id).includes(type))return render();
+          if(v)c.past.unshift({...v,status:'Rescheduled'});
+          c.visits[key]={id,time,type,work};go('visits');
+        },'primary')))+hint('Practice booking only. No appointment will be made.'));
+    });
+  }
+  pages.set('injury',()=>injuryHeading('Report an injury')+card('<h2>Is your injury or discomfort related to work?</h2>'+
+    warning()+(incident.started?note('Work notice IR-1042 already started. Private choices below do not withdraw it.')+notice():
+      note(line('Before you choose','Work-related immediately starts a sample notice to the Harborline Marine site safety lead with your name, site, time, reference and work-related status. Private care details stay out.'))+
+      action('Work-related · Start sample notice','start',()=>{incident.started=true;go('injury-work')},'danger'))+
+    action('Personal · Private care','personal',()=>{careOutreach(['jordan']);go('injury-personal')})+link('I’m unsure · Get guidance','injury-unsure')));
   for(const unsure of [true,false]){
-    pages.set(unsure?'injury-unsure':'injury-personal',()=>heading(unsure?'Talk it through':'Personal injury')+
-      card('<p>Ask your Injury Prevention Specialist for guidance. This path does not start a workplace notice.</p>'+person('jordan')+
-        row(message('jordan')+schedule('jordan'))+link('Back to injury options','injury','text')));
+    pages.set(unsure?'injury-unsure':'injury-personal',()=>injuryHeading(unsure?'Not sure?':'Personal injury')+
+      card('<h2>'+(unsure?'We can help you decide':'Let’s connect you to care')+'</h2>'+
+        hint('This choice stays private and starts no site notice. Follow your site’s reporting requirements.')+
+        person('jordan')+row(message('jordan')+schedule('jordan'))+link('View site reporting guidance','injury-help')+
+        link('Review work-related reporting','injury','text')));
   }
-  pages.set('injury-work',()=>heading('Work-related injury')+injuryNote+card(
-    '<small class="eyebrow">Example status</small><h2>'+reviewSteps[c.incident]+'</h2>'+
-    line('Recipient','Harborline Marine · Site safety lead')+
-    line('Sample notice','Alex Morgan · Dock 2 · Work-related incident')+
-    (c.incident===1?hint('The site has not acknowledged this example yet.'): '')+
-    (c.incident>=2?line('Example incident details','Dec 23 · 8:30 AM · Dock 2 · Tripped on a loose mat.'): '')+
-    (c.incident===1?'':c.incident<3?action(c.incident===0?'Start sample notice':'Record sample report',
-      'incident',()=>{c.incident++;render()},'primary'):line('Clearance not established','A report and a site acknowledgment do not grant clearance.'))+
-    link('Back to injury options','injury','text')));
-
-  const foods=['Vegetable wrap','Rice bowl','Oatmeal with berries','Apple'];
-  const slots=['Breakfast','Lunch','Dinner','Snack'];
-  const readings=[
-    {name:'Steps',unit:'steps',values:[4200,5400,5150,6600],choices:[5300,7200,8100]},
-    {name:'Sleep',unit:'hours',values:[6,7,6.5,7.5],choices:[6.5,7,8]},
-    {name:'Weight',unit:'lb',values:[146,145.5,146.1,144.8],choices:[144,145,146]}
+  pages.set('injury-help',()=>injuryHeading('Need help notifying safety?')+
+    card(line('Primary contact','Tell your site safety lead directly in person or via the site safety line.')+
+      line('Alternate contact','If unavailable, go to the shift supervisor or safety office. Follow your site escalation procedure without waiting here.')+
+      hint('Use your approved workplace reporting channel now. Reference IR-1042 is fictional.')+
+      (incident.started?reportLink()+notice():link('See reporting options','injury'))));
+  pages.set('injury-work',()=>{
+    const i=incident;
+    if(!i.started)return pages.get('injury')();
+    return injuryHeading('Work-related injury')+card(
+      '<b class="'+(ready()?'success':'careRust')+'">'+visitStatus()+' · IR-1042</b>'+
+      '<h2>'+(ready()?'Ready for routine care':'Notify your site safety lead directly')+'</h2>'+
+      hint('Tell the lead in person or use your site safety line. The app notice is separate. A notice or report receipt does not determine the cause or decide a claim.')+
+      note(line('Sample notice · '+i.notice,name)+
+        line('Your direct notification',i.direct?'Confirmed':'Waiting for you')+
+        line('Site acknowledgment',i.ack?'Received':'Pending')+
+        (i.strict?line('Required visit approval',i.approval):''))+
+      (i.direct?'':change('I have notified my site contact','direct',()=>i.direct=true,'primary'))+
+      row(reportLink()+fallback())+access()+
+      hint('Only the routine visit for IR-1042 requires these steps. Unrelated care remains available.')+
+      link('Other care','connect','text'))+warning();
+  });
+  const fields=[
+    ['Date and time','Today · 8:35 AM','Yesterday · 3:10 PM'],
+    ['Worksite location','Dock 2','Packaging'],
+    ['Body area','Shoulder','Hand'],
+    ['Brief incident description','Discomfort while moving materials','Slipped on a loose mat']
   ];
-  const focus=['Movement','Nutrition','Sleep & recovery'];
-  const nextStep=()=>c.focus==='Movement'?link('Browse programs','programs','primary'):
-    c.focus==='Nutrition'?link('Plan meals with Sam','messages-sam','primary'):link('Track sleep','metrics','primary');
-  pages.set('health',()=>heading('My Health')+grid(
-    card('<small class="eyebrow">Personal performance</small><h2>'+(c.focus||'Quarterly check-in')+'</h2>'+
-      hint(c.focus?'Your focus this quarter':'Set a focus for the next three months.')+
-      link(c.focus?'Review assessment':'Start assessment','assessment','primary')+link('Plans & forms','forms'))+
-    card('<h2>Daily tracking</h2>'+line(c.entries[0][1],c.entries[0][2])+
-      row(link('Food journal','journal')+link('My metrics','metrics')))+
-    card('<h2>Account</h2>'+link('Connected devices','devices')+link('Privacy & reminders','preferences'))));
-  pages.set('journal',()=>heading('Food & activity journal')+
-    row(action('Log food','log',()=>{c.edit=null;c.mealslot=1;c.food=0;c.portions=1;go('journal-food')},'primary')+
-    link('Add activity','journal-workout'))+
-    card('<h2>Journal history</h2>'+row(['All','Food','Workout','Note'].map(f=>select(f,'filter'+f,c.journalFilter===f,()=>{c.journalFilter=f;render()})).join(''))+
-      c.entries.map(([kind,slot,name,size],i)=> c.journalFilter==='All'||kind===c.journalFilter?
-        '<div class="between">'+line(slot,name+(size?' · '+size:''))+
-        (kind==='Food'?action('Edit','edit'+i,()=>{
-          c.edit=i;c.mealslot=slots.indexOf(slot);c.food=foods.indexOf(name);c.portions=parseInt(size,10);go('journal-food');
-        }):'')+'</div>':'').join('')));
-  pages.set('journal-workout',()=>heading('Add activity')+card(
-    ['Stretching','Walking','Cycling'].map((type,i)=>action(type+' · 10 min','workout'+i,()=>{
-      c.entries.unshift(['Workout','Today',type,'10 min']);c.journalFilter='Workout';go('journal');
-    })).join('')+link('Cancel','journal','text')));
-  pages.set('journal-food',()=>heading(c.edit==null?'Log food':'Edit meal')+card(
-    '<h2>Meal</h2>'+row(slots.map((s,i)=>select(s,'slot'+i,c.mealslot===i,()=>{c.mealslot=i;render()})).join(''))+
-    '<h2>Recent foods</h2>'+foods.map((f,i)=>select(f,'food'+i,c.food===i,()=>{c.food=i;render()})).join('')+
-    '<h2>Servings</h2>'+row([1,2,3].map(n=>select(n,'portion'+n,c.portions===n,()=>{c.portions=n;render()})).join(''))+
-    action('Save meal','meal',()=>{
-      const entry=['Food',slots[c.mealslot],foods[c.food],c.portions===1?'1 serving':c.portions+' servings'];
-      if(c.edit==null)c.entries.unshift(entry);else c.entries[c.edit]=entry;
-      c.edit=null;c.journalFilter='Food';go('journal');
-    },'primary')+action('Cancel','discard',()=>{c.edit=null;go('journal')},'text')));
-  pages.set('metrics',()=>{
-    const m=readings[c.reading], a=m.today?[...m.values,m.today]:m.values;
-    const delta=+(a.at(-1)-a[0]).toFixed(1),low=Math.min(...a),range=Math.max(...a)-low;
-    const dates=['Dec 2','Dec 9','Dec 16','Dec 22','Today'];
-    const points=a.map((n,i)=>[10+i*280/(a.length-1),95-(n-low)*80/range]);
-    return heading('Readings')+row(readings.map((r,i)=>select(r.name,'metric'+i,c.reading===i,()=>{c.reading=i;render()})).join(''))+
-      grid(card('<h2>'+m.name+'</h2>'+row(line(a.at(-1)+' '+m.unit,'Latest · '+dates[a.length-1])+line((delta>0?'+':'')+delta,'Since Dec 2'))+
-        '<svg class="careChart" aria-hidden="true" viewBox="0 0 300 110"><path d="M0 15H300M0 55H300M0 95H300" stroke="#dce7ee"/><polyline points="'+points.join(' ')+'" stroke="#0875ae" stroke-width="3" fill="none"/>'+
-        points.map(([x,y])=>'<circle cx="'+x+'" cy="'+y+'" r="4" fill="#0875ae"/>').join('')+'</svg>'+
-        '<div class="between muted">Dec 2<span>'+dates[a.length-1]+'</span></div>'+link(m.today?'Edit today’s reading':'Add a reading','metrics-add','primary'))+
-      card('<h2>All readings</h2>'+a.map((n,i)=>line(dates[i],n+' '+m.unit)).reverse().join('')));
-  });
-  pages.set('metrics-add',()=>{
-    const m=readings[c.reading];
-    return heading(m.name+' · Today','Choose a sample reading.')+card(m.choices.map((n,i)=>action('Save '+n+' '+m.unit,'reading'+i,()=>{m.today=n;go('metrics')})).join('')+link('Cancel','metrics','text'));
-  });
-  pages.set('forms',()=>heading('Plans & forms')+grid(
-    card('<h2>Care plan</h2>'+line('Lunch on shift','Dec 12 · Sam Lee, Registered Dietitian')+
-      '<p>Pack lunch before two shifts this week and note which meals fit your schedule.</p>'+row(link('Log a meal','journal')+message('sam')))+
-    card('<h2>Personal performance</h2>'+line('Quarterly review',c.focus?'Completed · '+c.focus:'Ready to begin')+
-      link(c.focus?'Review your answers':'Start assessment','assessment','primary')+
-      '<h2>History</h2>'+line('Oct 6 · Previous assessment','Focus on movement · 87 out of 100')+
-      '<label>Movement capacity <progress value="16" max="20"></progress> 16 / 20</label>')));
-  pages.set('assessment',()=>heading('Quarterly check-in')+(c.focus?card(
-    line('Your focus',c.focus)+line('Since last quarter',c.review)+nextStep()+link('View history','forms')+
-    action('Change focus','redo',()=>{c.focus='';state.assessed=false;render()},'text')):card(
-    '<h2>How are things going since last quarter?</h2>'+
-    ['Improved','About the same','More challenging'].map((r,i)=>select(r,'review'+i,c.review===r,()=>{c.review=r;render()})).join('')+
-    (c.review?'<h2>Choose your focus to finish</h2>'+focus.map((f,i)=>action(f,'focus'+i,()=>{
-      c.focus=f;state.assessed=true;if(i===2)c.reading=1;render();
-    })).join(''):'')+link('Maybe later','health','text'))));
-  pages.set('devices',()=>heading('Connected devices')+card(line('Apple Health','Not connected')+line('Health Connect','Not connected')+
-    hint('Device syncing is unavailable in this preview. You can still add a sample reading.')+link('View readings','metrics','primary')));
-  pages.set('preferences',()=>heading('Privacy & reminders')+card(
-    '<h2>Alex Morgan</h2>'+hint('Harborline Marine · All choices reset on refresh. No reminders or messages are sent.')+
-    ['SMS reminders','Challenge reminders'].map((name,i)=>action(name+' · '+(c.prefs[i]?'On':'Off'),'pref'+i,()=>{c.prefs[i]=!c.prefs[i];render()},c.prefs[i]?'careChosen':'secondary')).join('')+
-    '<h2>Privacy</h2>'+hint('Sample messages and readings stay in this tab. An injury report is a separate step from your check-in.')+link('Review injury options','injury')));
+  const details=[1,1,1,1];
+  const recipient=()=>note(line('Authorized recipient',name+'. Only the incident fields shown here are shared in this example. Private messages, journal and check-in answers stay separate.'));
+  const reportBlocked=()=>!incident.started||incident.report==='Uncertain';
+  const routeReceipt=()=>incident.started?pages.get('injury-receipt')():pages.get('injury')();
+  pages.set('injury-details',()=>reportBlocked()?routeReceipt():injuryHeading('Work injury report')+
+    card(hint('IR-1042 · Choose sample details.')+
+      fields.map(([title,...options],n)=>'<b>'+title+'</b>'+row(options.map((t,k)=>choice(t,'field'+n+'-'+k,details[n]===k+1,()=>details[n]=k+1)).join(''))).join('')+
+      recipient()+link('Review report','injury-review','primary')+notice()));
+  pages.set('injury-review',()=>reportBlocked()?routeReceipt():injuryHeading('Review and submit')+
+    card('<h2>Work-related incident · IR-1042</h2>'+
+      fields.map((f,n)=>line(f[0],f[details[n]])).join('')+link('Edit report','injury-details')+
+      recipient()+action(incident.revision?'Submit sample correction':'Submit sample report','submit',()=>{
+        if(reportBlocked())return;
+        incident.revision++;incident.report=incident.uncertain?'Uncertain':'Recorded';
+        incident.receipt=fields.map((f,n)=>line(f[0],f[details[n]])).join('');
+        go('injury-receipt');
+      },'primary')+hint('This is separate from routine visit approval. No real incident is submitted.')));
+  pages.set('injury-receipt',()=>!incident.report?pages.get('injury-work')():injuryHeading('Injury report')+card(
+    (incident.report==='Uncertain'?'<h2>Submission not confirmed</h2>'+hint('Delivery uncertain. Contact your site now. Do not submit again while status is unknown.')+
+      link('View site reporting contact','injury-help','primary'):
+      '<h2 class="success">Sample report submitted</h2>'+line('Receipt IR-1042 · Version '+incident.revision,name+' · Recorded today')+
+      '<details><summary>View recorded details</summary>'+incident.receipt+'</details>'+link('Correct report','injury-details'))+
+    note(line(visitStatus(),'The receipt does not determine the cause, decide a claim or approve a visit.'))+notice()+link('Return to Home','home')));
+  pages.set('preferences',()=>heading('Privacy & preferences')+card(
+    line('Privacy notice · December 2026',state.privacy?'Acknowledged':'Review requested')+
+    link('Review notice','preferences-notice')+
+    line('SMS reminders',c.sms?'Opted in · Turn off at any time.':'Optional · Receive neutral appointment reminders. No texts are sent here.')+
+    choice(c.sms?'Opt out of SMS':'Opt in to SMS','sms',c.sms,()=>c.sms=!c.sms)+
+    line('Challenge standings',state.nickname?'Visible as '+state.nickname:'Private participation. Only a nickname appears if you join standings.')+
+    row(['','Bluebird','Trailblazer'].map((n,i)=>choice(n||'Private','alias'+i,(state.nickname||'')===n,()=>state.nickname=n)).join(''))+
+    hint('Your choices apply immediately and reset on refresh.')+link('View upcoming visits','visits')));
+  pages.set('preferences-notice',()=>heading('Privacy notice')+card(
+    line('December 2026 · Sample','Your care information stays with authorized care staff. Reports to site safety are separate and exclude private check-ins, messages and journal entries.')+
+    hint('Text reminders and sharing a challenge nickname are optional. Acknowledging this notice does not enable either.')+
+    (state.privacy?'<b class="success">Acknowledged</b>':action('Acknowledge notice','privacy',()=>{state.privacy=true;go('preferences')},'primary'))+
+    link('Back to preferences','preferences')));
   function carePage(route){
+    route=route.replace(/-coach$/,'-taylor');
     return pages.has(route)?'<div class="carePages stack">'+pages.get(route)()+'</div>':null;
   }
   function careAction(key){
@@ -204,5 +230,5 @@ const {careHome, careTools, carePage, careAction} = (() => {
     actions.get(key)();
     return true;
   }
-  return {carePage,careAction,careTools,careHome};
+  return {carePage,careAction,careTools,careHome,careOutreach,careFollowup:careOutreach,careUnread,careNotifications};
 })();
