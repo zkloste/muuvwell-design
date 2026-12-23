@@ -1,0 +1,16 @@
+.carePages,.careBox,.careBox .row,.careBox .grid {min-width:0;overflow-wrap:anywhere}
+.carePages .grid {align-items:start}
+.careBox {align-content:start}
+.careBox .muted,.careChat p,.careWarning p {margin:0}
+.careBox .muted {font-size:14px;line-height:1.5}
+.careFace {display:grid;place-items:center;background:#e4f2fb;color:#075b87;font-size:14px;font-weight:700;width:44px;height:44px;border-radius:50%;flex:none}
+.careLine {padding:6px 0}
+.careLine+.careLine {border-top:1px solid #dae6ed;padding-top:14px}
+.careWarning {color:#803419;background:#fff2e9;border:1px solid #efc2a9;border-radius:12px;padding:16px}
+.carePages button.careChosen {background:#102737;color:white;border-color:#102737}
+.careChat {display:grid;gap:12px;background:#f4f8fb;border-radius:12px;padding:14px}
+.careChat small {color:#526675;justify-self:center;font-weight:600}
+.careChat p {justify-self:start;background:white;padding:12px;max-width:90%;border:1px solid #d5e2ea;border-radius:16px 16px 16px 3px}
+.careChat p.sent {background:#086ea6;color:white;justify-self:end;border-radius:16px 16px 3px 16px}
+.careBox svg.careChart {width:100%;height:auto;stroke:none;min-width:0}
+.careBox progress {display:block;max-width:100%}
